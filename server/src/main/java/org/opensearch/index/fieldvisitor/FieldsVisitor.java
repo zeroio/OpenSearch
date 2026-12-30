@@ -142,7 +142,10 @@ public class FieldsVisitor extends StoredFieldVisitor {
         binaryField(fieldInfo, new BytesRef(value));
     }
 
-    /** The caller must never modify or recycle the heap array after this call. */
+    /**
+     * The caller must never modify or recycle the heap array after this call. Call it only on an exact
+     * FieldsVisitor or CustomFieldsVisitor: it bypasses any subclass override of binaryField.
+     */
     public void ownedBinaryField(FieldInfo fieldInfo, BytesRef value) {
         if (sourceFieldName.equals(fieldInfo.name) && value.length >= 1024) {
             source = new StoredSource(value);

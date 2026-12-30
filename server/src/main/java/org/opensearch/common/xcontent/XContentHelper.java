@@ -122,7 +122,7 @@ public class XContentHelper {
                 throw e;
             }
         } else {
-            if (bytes instanceof BytesArray array) {
+            if (heap(bytes) instanceof BytesArray array) {
                 return mediaType.xContent()
                     .createParser(xContentRegistry, deprecationHandler, array.array(), array.offset(), array.length());
             }
@@ -171,7 +171,7 @@ public class XContentHelper {
                     compressedStreamInput = new BufferedInputStream(compressedStreamInput);
                 }
                 input = compressedStreamInput;
-            } else if (bytes instanceof BytesArray arr) {
+            } else if (heap(bytes) instanceof BytesArray arr) {
                 final byte[] raw = arr.array();
                 final int offset = arr.offset();
                 final int length = arr.length();
@@ -298,7 +298,7 @@ public class XContentHelper {
         }
 
         // It is safe to use EMPTY here because this never uses namedObject
-        if (bytes instanceof BytesArray array) {
+        if (heap(bytes) instanceof BytesArray array) {
             try (
                 XContentParser parser = mediaType.xContent()
                     .createParser(
@@ -451,7 +451,6 @@ public class XContentHelper {
     @Deprecated
     public static void writeRawField(String field, BytesReference source, XContentBuilder builder, Params params) throws IOException {
         if (source instanceof StoredSource
-            && builder.isPrettyPrint() == false
             && source.length() > 0
             && source.get(0) == '{'
             && builder.generator() instanceof JsonXContentGenerator json
@@ -518,5 +517,10 @@ public class XContentHelper {
         XContentBuilder builder = XContentBuilder.builder(parser.contentType().xContent());
         builder.copyCurrentStructure(parser);
         return BytesReference.bytes(builder);
+    }
+
+    /** Stored source is heap-backed, so parse it from its array as for {@link BytesArray}. */
+    private static BytesReference heap(BytesReference bytes) {
+        return bytes instanceof StoredSource stored ? stored.array() : bytes;
     }
 }

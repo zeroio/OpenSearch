@@ -27,6 +27,11 @@ public final class StoredSource extends AbstractBytesReference {
         bytes = new BytesArray(value);
     }
 
+    /** The retained array, for parsers that read heap arrays directly. */
+    public BytesArray array() {
+        return bytes;
+    }
+
     @Override
     public byte get(int index) {
         return bytes.get(index);

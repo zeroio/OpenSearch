@@ -78,6 +78,7 @@ final class SourceResponseOutput extends BytesStream implements JsonXContentGene
         if (parts == null) {
             return framing;
         }
+        // Fail before building a response whose total length overflows an int.
         Math.addExact(framing.length(), retained);
         // Slice only now, after the final grow of the channel buffer.
         ArrayList<BytesReference> result = new ArrayList<>(2 * parts.size() + 1);

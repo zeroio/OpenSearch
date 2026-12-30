@@ -31,7 +31,7 @@
 
 package org.opensearch.http;
 
-import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicIntegerFieldUpdater;
 
 /**
  * Pipeline responses for http connections
@@ -40,7 +40,12 @@ import java.util.concurrent.atomic.AtomicBoolean;
  */
 public class HttpPipelinedResponse implements HttpPipelinedMessage, PendingHttpResponse {
 
-    private final AtomicBoolean pending = new AtomicBoolean(true);
+    private static final AtomicIntegerFieldUpdater<HttpPipelinedResponse> CLAIMED = AtomicIntegerFieldUpdater.newUpdater(
+        HttpPipelinedResponse.class,
+        "claimed"
+    );
+
+    private volatile int claimed;
     private final int sequence;
     private final HttpResponse delegate;
 
@@ -66,7 +71,7 @@ public class HttpPipelinedResponse implements HttpPipelinedMessage, PendingHttpR
 
     /** Transfer ownership only once, immediately before the pipeline writes the delegate. */
     public boolean claimForWrite() {
-        return pending.compareAndSet(true, false);
+        return CLAIMED.compareAndSet(this, 0, 1);
     }
 
     @Override

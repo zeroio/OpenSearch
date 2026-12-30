@@ -102,6 +102,9 @@ public class Netty4HttpPipeliningHandler extends ChannelDuplexHandler {
                     ctx.channel().close();
                     throw failure;
                 }
+            } else {
+                // Released before its turn, so its resources are gone. Complete the listener.
+                next.v2().tryFailure(new ClosedChannelException());
             }
         }
     }
