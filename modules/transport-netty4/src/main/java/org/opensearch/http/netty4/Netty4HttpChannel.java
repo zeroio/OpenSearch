@@ -49,8 +49,8 @@ import java.util.Optional;
 import java.util.function.Function;
 
 import io.netty.channel.Channel;
-import io.netty.channel.ChannelPromise;
 import io.netty.channel.ChannelPipeline;
+import io.netty.channel.ChannelPromise;
 import io.netty.util.AttributeKey;
 
 public class Netty4HttpChannel implements HttpChannel {
