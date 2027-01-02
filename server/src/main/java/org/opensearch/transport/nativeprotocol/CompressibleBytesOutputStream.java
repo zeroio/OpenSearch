@@ -34,13 +34,16 @@ package org.opensearch.transport.nativeprotocol;
 
 import org.opensearch.common.io.Streams;
 import org.opensearch.common.util.io.IOUtils;
+import org.opensearch.core.common.bytes.BytesArray;
 import org.opensearch.core.common.bytes.BytesReference;
+import org.opensearch.core.common.bytes.CompositeBytesReference;
 import org.opensearch.core.common.io.stream.BytesStream;
 import org.opensearch.core.common.io.stream.StreamOutput;
 import org.opensearch.core.compress.CompressorRegistry;
 
 import java.io.IOException;
 import java.io.OutputStream;
+import java.util.ArrayList;
 import java.util.zip.DeflaterOutputStream;
 
 /**
@@ -60,6 +63,10 @@ import java.util.zip.DeflaterOutputStream;
  */
 final class CompressibleBytesOutputStream extends StreamOutput {
 
+    private record Part(int position, BytesArray bytes) {}
+
+    private ArrayList<Part> parts;
+    private int retained;
     private final OutputStream stream;
     private final BytesStream bytesStreamOutput;
     private final boolean shouldCompress;
@@ -88,7 +95,43 @@ final class CompressibleBytesOutputStream extends StreamOutput {
             stream.close();
         }
 
-        return bytesStreamOutput.bytes();
+        BytesReference framing = bytesStreamOutput.bytes();
+        if (parts == null) {
+            return framing;
+        }
+        // Slice after the last grow. The header is backfilled through the same pages.
+        Math.addExact(framing.length(), retained);
+        ArrayList<BytesReference> result = new ArrayList<>(parts.size() * 2 + 1);
+        int from = 0;
+        for (Part part : parts) {
+            result.add(framing.slice(from, part.position - from));
+            result.add(part.bytes);
+            from = part.position;
+        }
+        if (from < framing.length()) {
+            result.add(framing.slice(from, framing.length() - from));
+        }
+        return CompositeBytesReference.of(result.toArray(BytesReference[]::new));
+    }
+
+    @Override
+    public void writeBytesReference(BytesReference value) throws IOException {
+        // Only explicitly transferred arrays survive an asynchronous send. Keep small
+        // fields inline and bound the number of extra components as for REST responses.
+        if (shouldCompress == false
+            && value instanceof BytesArray array
+            && array.isTransportOwned()
+            && array.length() >= 4096
+            && (parts == null || parts.size() < 256)) {
+            writeVInt(array.length());
+            if (parts == null) {
+                parts = new ArrayList<>();
+            }
+            retained = Math.addExact(retained, array.length());
+            parts.add(new Part(Math.toIntExact(bytesStreamOutput.position()), array));
+        } else {
+            super.writeBytesReference(value);
+        }
     }
 
     @Override
