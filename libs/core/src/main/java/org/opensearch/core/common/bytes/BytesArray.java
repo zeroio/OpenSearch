@@ -53,6 +53,7 @@ public final class BytesArray extends AbstractBytesReference {
     private final byte[] bytes;
     private final int offset;
     private final int length;
+    private final boolean transportOwned;
 
     public BytesArray(String bytes) {
         this(toBytesRef(bytes));
@@ -92,6 +93,7 @@ public final class BytesArray extends AbstractBytesReference {
         bytes = bytesRef.bytes;
         offset = bytesRef.offset;
         length = bytesRef.length;
+        transportOwned = false;
     }
 
     public BytesArray(byte[] bytes) {
@@ -99,6 +101,25 @@ public final class BytesArray extends AbstractBytesReference {
     }
 
     public BytesArray(byte[] bytes, int offset, int length) {
+        this(bytes, offset, length, false);
+    }
+
+    /**
+     * Transfer a whole array to the response. The caller must never modify or recycle
+     * it after this call, including after serialization returns. The network queue
+     * may retain the bytes until the asynchronous write completes.
+     */
+    public static BytesArray takeOwnership(byte[] bytes) {
+        return new BytesArray(bytes, 0, bytes.length, true);
+    }
+
+    /** Whether an outbound message may retain this array without taking a snapshot. */
+    public boolean isTransportOwned() {
+        return transportOwned;
+    }
+
+    private BytesArray(byte[] bytes, int offset, int length, boolean transportOwned) {
+        this.transportOwned = transportOwned;
         this.bytes = bytes;
         this.offset = offset;
         this.length = length;
